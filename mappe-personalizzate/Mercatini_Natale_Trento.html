@@ -1,2 +1,225 @@
-Creazione della cartella mappe-personalizzate: qui inserirò le mie mappe interattive basate su OpenStreetMap
-Aggiunta della mappa dei Mercatini di Natale di Trento 2026 con indicazione sui parcheggi a disposizione
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parcheggi Natale Trento — mappa interattiva</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px system-ui,-apple-system,sans-serif;color:#22303c;background:#f6f8fa}
+header{padding:16px 24px;background:#7a1f2b;color:#fff}
+h1{margin:0;font-size:23px}
+header p{margin:6px 0 0;color:#f3d9dc;font-size:14px}
+.layout{display:grid;grid-template-columns:350px 1fr;height:calc(100vh - 84px);min-height:560px}
+aside{background:#fff;padding:18px 20px;overflow:auto;border-right:1px solid #dce2e7}
+#map{height:100%;width:100%}
+h2{font-size:15px;margin:14px 0 8px}
+label{display:flex;align-items:center;gap:10px;margin:8px 0;cursor:pointer}
+input{accent-color:#7a1f2b}
+input[type=date]{font:inherit;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px}
+.dot{display:inline-block;width:13px;height:13px;border-radius:50%;flex-shrink:0}
+.muted{color:#64748b;font-size:12px}
+.sec{padding-bottom:10px;border-bottom:1px solid #e2e8f0}
+.status{padding:10px 12px;background:#f1f5f9;border-radius:8px;font-size:12px;margin-top:14px}
+.item{padding:8px 10px;border-radius:8px;cursor:pointer;margin:4px 0;border:1px solid #e2e8f0}
+.item:hover{background:#f8fafc}
+.item b{display:block;font-size:14px}
+.item small{color:#64748b}
+.routes{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.routes a{flex:1;min-width:100px;text-align:center;padding:8px 10px;border-radius:8px;text-decoration:none;font-weight:600;font-size:13px}
+.routes a.apple{background:#111;color:#fff!important}
+.routes a.gmaps{background:#1a73e8;color:#fff!important}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;margin-left:4px;vertical-align:1px}
+.free{background:#dcfce7;color:#166534}.pay{background:#fee2e2;color:#991b1b}.closed{background:#e2e8f0;color:#475569}.open{background:#dbeafe;color:#1e40af}
+.pin{width:32px;height:32px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 2px 8px #0005;display:flex;align-items:center;justify-content:center}
+.pin span{transform:rotate(45deg);color:#fff;font:700 14px system-ui}
+.pin.off{opacity:.45;filter:grayscale(.8)}
+.popup-title{font-size:16px;font-weight:700}
+.leaflet-popup-content{line-height:1.55;min-width:230px}
+.leaflet-popup-content ul{margin:4px 0;padding-left:18px}
+button{padding:6px 11px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;cursor:pointer}
+@media(max-width:700px){.layout{display:flex;flex-direction:column-reverse;height:auto}aside{max-height:none}#map{height:60vh;min-height:380px}header{padding:12px 16px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Dove parcheggiare · Trento Città del Natale</h1>
+  <p>Parcheggi di attestamento con navetta, parcheggi in centro e parcheggi supplementari nelle scuole</p>
+</header>
+<div class="layout">
+<aside>
+  <div class="sec">
+    <h2>Tipologia</h2>
+    <label><input type="checkbox" class="cat" value="att" checked><span class="dot" style="background:#2f7d4f"></span> Attestamento + navetta</label>
+    <label><input type="checkbox" class="cat" value="centro" checked><span class="dot" style="background:#c0392b"></span> In centro</label>
+    <label><input type="checkbox" class="cat" value="scuola" checked><span class="dot" style="background:#2563eb"></span> Scuole (solo date indicate)</label>
+    <label><input type="checkbox" id="onlyFree"> Solo gratuiti / prime ore gratis</label>
+  </div>
+  <div class="sec">
+    <h2>Giorno della visita</h2>
+    <input type="date" id="day" min="2026-11-01" max="2027-01-31">
+    <label><input type="checkbox" id="hideClosed"> Nascondi i parcheggi scolastici chiusi in quel giorno</label>
+    <p class="muted">I parcheggi delle scuole aprono dalle 9:00 solo nelle date indicate dal sito.</p>
+  </div>
+  <div class="sec">
+    <h2>Percorsi</h2>
+    <label style="display:block">Come ti sposti?
+      <select id="mode" style="font:inherit;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;margin-top:6px;width:100%">
+        <option value="driving">🚗 In auto</option>
+        <option value="walking">🚶 A piedi</option>
+        <option value="transit">🚌 Con i mezzi pubblici</option>
+      </select>
+    </label>
+    <p class="muted">Clicca un punto sulla mappa e scegli Apple Mappe o Google Maps: si apre l'app con il percorso dalla tua posizione attuale.</p>
+  </div>
+  <h2>Elenco <span id="count" class="muted"></span></h2>
+  <div id="list"></div>
+  <div class="status" id="status">Caricamento…</div>
+  <p class="muted">Fonte: <a href="https://natale.visittrento.it/dove-parcheggiare" target="_blank" rel="noopener">natale.visittrento.it/dove-parcheggiare</a>. Le posizioni vengono cercate su OpenStreetMap; dove la ricerca non trova il punto viene usata una posizione approssimativa (segnalata nel popup). Verifica tariffe e date sul sito prima di partire.</p>
+</aside>
+<div id="map"></div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+// ---- Dati dalla pagina Visit Trento ----
+// q = ricerca OpenStreetMap; approx = posizione di riserva approssimativa
+const P=[
+ {id:'zuffo',cat:'att',name:'Parcheggio Ex Zuffo',posti:'767 scoperti',free:true,tariffa:['Gratuito'],bus:'Linea N',q:['Parcheggio ex Zuffo, Trento','Via Sanseverino, Trento'],approx:[46.0548,11.1172]},
+ {id:'italcementi',cat:'att',name:'Parcheggio Ex Italcementi',posti:'666 scoperti',free:true,tariffa:['Gratuito 6:00–00:30','00:30–6:00: 0,50 €/h (parcometro)'],bus:'Linea N',q:['Parcheggio ex Italcementi, Trento','Piedicastello, Trento'],approx:[46.0712,11.1118]},
+ {id:'montebaldo',cat:'att',name:'Parcheggio Monte Baldo',posti:'202',free:true,tariffa:['Prime 2 ore gratuite','Oltre le 2 ore (6:00–22:59): 0,50 € feriali, 1,00 € sabato, domenica e festivi','Notturna 23:00–6:00: 0,50 €/h'],bus:'Linea 19',q:['Parcheggio Monte Baldo, Trento','Via Monte Baldo, Trento'],approx:[46.0552,11.1302]},
+ {id:'lidorno',cat:'att',name:'Parcheggio Lidorno',posti:'152 scoperti',free:true,tariffa:['Gratuito'],bus:'Linea 18',q:['Via Lidorno, Trento'],approx:[46.0885,11.1160]},
+ {id:'fiera',cat:'centro',name:'Parcheggio Piazza Fiera',posti:'448 coperti',free:false,tariffa:['Prima ora: 2,90 €','Ogni 20 minuti successivi: 0,90 €','Notturna 20:00–6:00: 1,00 €/h','Massimo giornaliero: 22,00 €'],q:['Parcheggio Piazza Fiera, Trento','Piazza di Fiera, Trento'],approx:[46.0652,11.1243]},
+ {id:'sanseverino',cat:'centro',name:'Piazzale Sanseverino',posti:'323 scoperti',free:true,tariffa:['Gratuito con disco orario, max 120 minuti, lunedì–venerdì'],q:['Piazzale Sanseverino, Trento'],approx:[46.0598,11.1193]},
+ {id:'duomo',cat:'centro',name:'Parcheggio Duomo',posti:'119',free:true,tariffa:['Prime 2 ore gratuite','Oltre le 2 ore (7:00–20:30): 0,80 €/h','6:00–7:00 e 20:30–23:59: 0,40 €/h','Notturna 0:00–6:00: 0,20 €/h'],note:'Vietato ai veicoli GPL · altezza massima 195 cm',q:['Parcheggio Duomo, Trento'],approx:[46.0663,11.1197]},
+ {id:'acqui',cat:'scuola',name:'Istituti tecnici Tambosi – Buonarroti',addr:'via B. Acqui 17',orario:'9:00–19:00',date:['11-21','11-22','12-12','12-13','12-19','12-20','12-27','12-29'],free:true,q:['Via Brigata Acqui 17, Trento','Via Brigata Acqui, Trento'],approx:[46.0757,11.1238]},
+ {id:'pozzo',cat:'scuola',name:'Istituto tecnico Tambosi – Pozzo',addr:'via Barbacovi 7',orario:'9:00–19:00',date:['11-21','11-22','12-12','12-13','12-19','12-20','12-27','12-29'],free:true,q:['Via Francesco Vigilio Barbacovi 7, Trento','Via Barbacovi, Trento'],approx:[46.0733,11.1262]},
+ {id:'salesiani',cat:'scuola',name:'Istituto Salesiani Maria Ausiliatrice',addr:'via Barbacovi 22',orario:'9:00–18:30',date:['11-21','11-22','11-28','11-29','12-05','12-06','12-07','12-08','12-12','12-13','12-19','12-20','12-23'],free:true,q:['Via Francesco Vigilio Barbacovi 22, Trento','Via Barbacovi, Trento'],approx:[46.0740,11.1272]},
+ {id:'seminario',cat:'scuola',name:'Seminario maggiore',addr:'via Endrici',orario:'9:00–19:30',date:['11-22','11-29','12-06','12-13','12-20'],free:true,q:['Seminario Maggiore, Trento','Via Endrici, Trento'],approx:[46.0632,11.1262]},
+ {id:'manzoni',cat:'scuola',name:'Scuola secondaria di primo grado Manzoni',addr:'corso Buonarroti 50',orario:'9:00–19:30',date:['11-21','11-22','11-29','11-30','12-12','12-13','12-23','12-24'],free:true,q:['Corso Michelangelo Buonarroti 50, Trento','Corso Buonarroti, Trento'],approx:[46.0768,11.1252]},
+ {id:'davinci',cat:'scuola',name:'Liceo da Vinci',addr:'via Giusti',orario:'9:00–19:00',date:['12-12','12-13'],free:true,q:['Liceo Leonardo da Vinci, Trento','Via Giuseppe Giusti, Trento'],approx:[46.0648,11.1288]},
+ {id:'rosmini',cat:'scuola',name:'Liceo Rosmini',addr:'via Malfatti 2',orario:'9:00–21:00',date:['11-28','11-29','12-05','12-06','12-07','12-08','12-12','12-13','12-19','12-20'],free:true,q:['Via Malfatti 2, Trento','Via Malfatti, Trento'],approx:[46.0708,11.1287]}
+];
+const COL={att:'#2f7d4f',centro:'#c0392b',scuola:'#2563eb'};
+const LAB={att:'Attestamento con navetta',centro:'Parcheggio in centro',scuola:'Parcheggio supplementare (scuola)'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MESI=['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
+const fmtDate=d=>{const [m,g]=d.split('-');return (+g)+' '+MESI[+m-1]};
+
+// ---- Stato ----
+const dayEl=document.getElementById('day');
+const pad=n=>String(n).padStart(2,'0');
+const t=new Date();dayEl.value=`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`;
+const mmdd=()=>dayEl.value?dayEl.value.slice(5):'';
+const isOpen=p=>p.cat!=='scuola'||p.date.includes(mmdd());
+
+// ---- Mappa ----
+const map=L.map('map').setView([46.0680,11.1230],14);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19}).addTo(map);
+const layer=L.layerGroup().addTo(map);
+const xmasIcon=e=>L.divIcon({className:'',html:`<div style="width:40px;height:40px;border-radius:50%;background:#fff;border:3px solid #7a1f2b;box-shadow:0 2px 8px #0006;display:flex;align-items:center;justify-content:center;font-size:24px">${e}</div>`,iconSize:[40,40],iconAnchor:[20,20],popupAnchor:[0,-20]});
+// Coordinate delle piazze; all'apertura vengono confermate con OpenStreetMap (centro della piazza)
+// ---- Link ai percorsi (Apple Mappe / Google Maps) dalla posizione attuale ----
+const modeEl=document.getElementById('mode');
+function routeLinks(lat,lon){
+  const m=modeEl.value;
+  const apple={driving:'d',walking:'w',transit:'r'}[m];
+  const a=`https://maps.apple.com/?daddr=${lat},${lon}&dirflg=${apple}`;
+  const g=`https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}&travelmode=${m}`;
+  return `<div class="routes"><a class="apple" href="${a}" target="_blank" rel="noopener">Apple Mappe</a><a class="gmaps" href="${g}" target="_blank" rel="noopener">Google Maps</a></div>`;
+}
+const XMAS=[
+ {e:'🎄',name:'Piazza Mostra',info:'Mercatino di Natale',q:['Piazza della Mostra, Trento'],c:[46.071186,11.125947]},
+ {e:'🎁',name:'Piazza Fiera',info:'Mercatino di Natale',q:['Piazza di Fiera, Trento'],c:[46.06520,11.12265]},
+ {e:'🎭',name:'Teatro Sociale',info:'Via Paolo Oss-Mazzurana 19, Trento',q:['Teatro Sociale, Trento','Via Paolo Oss-Mazzurana 19, Trento'],c:[46.06765,11.12345]}
+];
+XMAS.forEach(x=>{x.m=L.marker(x.c,{icon:xmasIcon(x.e),zIndexOffset:1000}).bindPopup(()=>{const ll=x.m.getLatLng();return `<div class="popup-title">${x.e} ${x.name}</div>${x.info}${routeLinks(ll.lat.toFixed(6),ll.lng.toFixed(6))}`}).addTo(map)});
+const markers={};
+
+function popup(p){
+  let h=`<div class="popup-title">${esc(p.name)}</div><i>${LAB[p.cat]}</i><br>`;
+  if(p.addr)h+=`${esc(p.addr)}, Trento<br>`;
+  if(p.posti)h+=`<b>Posti:</b> ${esc(p.posti)}<br>`;
+  if(p.bus)h+=`<b>Navetta per il centro:</b> ${esc(p.bus)} (Trentino Trasporti)<br>`;
+  if(p.tariffa)h+=`<b>Tariffe:</b><ul>${p.tariffa.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+  if(p.note)h+=`<b>⚠️ ${esc(p.note)}</b><br>`;
+  if(p.cat==='scuola'){
+    h+=`<b>Orario:</b> ${p.orario}<br><b>Aperto il:</b> ${p.date.map(fmtDate).join(', ')}<br>`;
+    h+=isOpen(p)?`<span class="tag open">aperto il giorno scelto</span><br>`:`<span class="tag closed">chiuso il giorno scelto</span><br>`;
+  }
+  if(p.approx_used)h+=`<span class="muted">Posizione approssimativa</span><br>`;
+  h+=routeLinks(p.lat,p.lon);
+  return h;
+}
+function visible(p){
+  if(!cats.has(p.cat))return false;
+  if(document.getElementById('onlyFree').checked&&!p.free)return false;
+  if(document.getElementById('hideClosed').checked&&!isOpen(p))return false;
+  return true;
+}
+let cats=new Set(['att','centro','scuola']);
+function render(){
+  layer.clearLayers();
+  const vis=P.filter(visible);
+  vis.forEach((p,i)=>{
+    if(p.lat==null)return;
+    const n=P.indexOf(p)+1;
+    const m=L.marker([p.lat,p.lon],{icon:L.divIcon({className:'',html:`<div class="pin${isOpen(p)?'':' off'}" style="background:${COL[p.cat]}"><span>${n}</span></div>`,iconSize:[32,36],iconAnchor:[16,34],popupAnchor:[0,-30]})}).bindPopup(popup(p));
+    m.addTo(layer);markers[p.id]=m;
+  });
+  document.getElementById('count').textContent=`(${vis.length})`;
+  document.getElementById('list').innerHTML=vis.map(p=>{
+    const n=P.indexOf(p)+1;
+    let tag=p.cat==='scuola'?(isOpen(p)?'<span class="tag open">aperto</span>':'<span class="tag closed">chiuso</span>'):(p.free?'<span class="tag free">gratis*</span>':'<span class="tag pay">a pagamento</span>');
+    if(p.tariffa&&p.tariffa.length===1&&p.tariffa[0]==='Gratuito')tag='<span class="tag free">gratuito</span>';
+    const sub=p.cat==='scuola'?`${esc(p.addr)} · ${p.orario}`:`${esc(p.posti)} posti${p.bus?' · '+esc(p.bus):''}`;
+    return `<div class="item" data-id="${p.id}"><b><span class="dot" style="background:${COL[p.cat]};width:10px;height:10px"></span> ${n}. ${esc(p.name)} ${tag}</b><small>${sub}</small></div>`;
+  }).join('')+'<p class="muted">* gratis o con prime ore / sosta a disco gratuita: vedi tariffe nel popup.</p>';
+}
+document.getElementById('list').addEventListener('click',e=>{
+  const it=e.target.closest('.item');if(!it)return;
+  const p=P.find(x=>x.id===it.dataset.id);if(p.lat==null)return;
+  map.setView([p.lat,p.lon],16);markers[p.id]&&markers[p.id].openPopup();
+  if(window.innerWidth<700)document.getElementById('map').scrollIntoView({behavior:'smooth'});
+});
+document.querySelectorAll('.cat').forEach(c=>c.addEventListener('change',()=>{cats=new Set([...document.querySelectorAll('.cat:checked')].map(x=>x.value));render()}));
+['onlyFree','hideClosed','day','mode'].forEach(id=>document.getElementById(id).addEventListener('change',render));
+
+// ---- Geolocalizzazione degli indirizzi tramite OpenStreetMap (Nominatim) ----
+const status=document.getElementById('status');
+const KEY='trento-parcheggi-natale-v1';let cache={};
+try{cache=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+async function geocode(q){
+  const url='https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=it&viewbox=11.05,46.13,11.20,46.00&bounded=1&q='+encodeURIComponent(q);
+  const r=await fetch(url,{headers:{'Accept-Language':'it'}});const a=await r.json();
+  return a.length?[+a[0].lat,+a[0].lon]:null;
+}
+async function locate(){
+  // posizioni di riserva subito, così la mappa è utilizzabile da subito
+  P.forEach(p=>{const c=cache[p.id];if(c){[p.lat,p.lon]=c}else{[p.lat,p.lon]=p.approx;p.approx_used=true}});
+  render();
+  for(const x of XMAS){
+    const k='xmas-'+x.name;
+    if(cache[k]){x.m.setLatLng(cache[k]);continue}
+    for(const q of x.q){
+      try{const c=await geocode(q);await new Promise(r=>setTimeout(r,1100));if(c){cache[k]=c;x.m.setLatLng(c);break}}catch(e){break}
+    }
+  }
+  const todo=P.filter(p=>!cache[p.id]);let done=0;
+  for(const p of todo){
+    for(const q of p.q){
+      try{const c=await geocode(q);await new Promise(r=>setTimeout(r,1100));
+        if(c){cache[p.id]=c;[p.lat,p.lon]=c;p.approx_used=false;break}}catch(e){break}
+    }
+    done++;status.textContent=`Ricerca posizioni su OpenStreetMap: ${done}/${todo.length}…`;render();
+  }
+  try{localStorage.setItem(KEY,JSON.stringify(cache))}catch(e){}
+  const ap=P.filter(p=>p.approx_used);
+  status.textContent=ap.length?`Mappa pronta. Posizione approssimativa per: ${ap.map(p=>p.name).join(', ')}.`:'Mappa pronta. Tutte le posizioni sono state trovate su OpenStreetMap.';
+}
+locate();
+}
+</script>
+</body>
+</html>
