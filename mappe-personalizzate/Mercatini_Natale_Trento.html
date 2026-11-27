@@ -45,13 +45,13 @@ button{padding:6px 11px;border:1px solid #cbd5e1;background:#fff;border-radius:8
 <body>
 <header>
   <h1>Dove parcheggiare · Trento Città del Natale</h1>
-  <p>Parcheggi di attestamento con navetta, parcheggi in centro e parcheggi supplementari nelle scuole</p>
+  <p>Parcheggi in prossimità del centro, parcheggi in centro e parcheggi supplementari nelle scuole</p>
 </header>
 <div class="layout">
 <aside>
   <div class="sec">
     <h2>Tipologia</h2>
-    <label><input type="checkbox" class="cat" value="att" checked><span class="dot" style="background:#2f7d4f"></span> Attestamento + navetta</label>
+    <label><input type="checkbox" class="cat" value="att" checked><span class="dot" style="background:#2f7d4f"></span> In prossimità del centro</label>
     <label><input type="checkbox" class="cat" value="centro" checked><span class="dot" style="background:#c0392b"></span> In centro</label>
     <label><input type="checkbox" class="cat" value="scuola" checked><span class="dot" style="background:#2563eb"></span> Scuole (solo date indicate)</label>
     <label><input type="checkbox" id="onlyFree"> Solo gratuiti / prime ore gratis</label>
@@ -102,7 +102,7 @@ const P=[
  {id:'rosmini',cat:'scuola',name:'Liceo Rosmini',addr:'via Malfatti 2',orario:'9:00–21:00',date:['11-28','11-29','12-05','12-06','12-07','12-08','12-12','12-13','12-19','12-20'],free:true,q:['Via Malfatti 2, Trento','Via Malfatti, Trento'],approx:[46.0708,11.1287]}
 ];
 const COL={att:'#2f7d4f',centro:'#c0392b',scuola:'#2563eb'};
-const LAB={att:'Attestamento con navetta',centro:'Parcheggio in centro',scuola:'Parcheggio supplementare (scuola)'};
+const LAB={att:'In prossimità del centro',centro:'Parcheggio in centro',scuola:'Parcheggio supplementare (scuola)'};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MESI=['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
 const fmtDate=d=>{const [m,g]=d.split('-');return (+g)+' '+MESI[+m-1]};
