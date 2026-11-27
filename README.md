@@ -3,7 +3,7 @@ Portfolio web di progetti personali
 ## Mappe interattive
 
 ### 🎄 Trento Città del Natale ❄️ 
-👉 [Apri la mappa](mappe-personalizzate/Mercatini_Natale_Trento.html)
+👉 [Apri la mappa](https://samuelestrozzieri.github.io/mappe-personalizzate/Mercatini_Natale_Trento.html)
 
 Mappa interattiva dei parcheggi consigliati e punti di interesse per visitare i mercatini di Natale di Trento, basata sui dati disponibili sul sito ufficiale [natale.visittrento.it](https://natale.visittrento.it/).
 
